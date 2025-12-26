@@ -1,8 +1,10 @@
 package datastructures
 
 import (
+	"encoding/binary"
 	"errors"
 	"fmt"
+	"io"
 	"strings"
 )
 
@@ -94,4 +96,68 @@ func (ht *HashTableChaining) Deserialize(str string) {
 			ht.Put(kv[0], kv[1])
 		}
 	}
+}
+
+func (ht *HashTableChaining) SerializeBinary(w io.Writer) error {
+	totalElements := int64(0)
+	for _, bucket := range ht.table {
+		totalElements += int64(len(bucket))
+	}
+	if err := binary.Write(w, binary.LittleEndian, totalElements); err != nil {
+		return err
+	}
+
+	for _, bucket := range ht.table {
+		for _, kv := range bucket {
+			keyLen := int64(len(kv.Key))
+			if err := binary.Write(w, binary.LittleEndian, keyLen); err != nil {
+				return err
+			}
+			if _, err := w.Write([]byte(kv.Key)); err != nil {
+				return err
+			}
+
+			valLen := int64(len(kv.Value))
+			if err := binary.Write(w, binary.LittleEndian, valLen); err != nil {
+				return err
+			}
+			if _, err := w.Write([]byte(kv.Value)); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func (ht *HashTableChaining) DeserializeBinary(r io.Reader) error {
+	ht.table = make([][]KV, ht.capacity)
+	var totalElements int64
+	if err := binary.Read(r, binary.LittleEndian, &totalElements); err != nil {
+		return err
+	}
+
+	for i := int64(0); i < totalElements; i++ {
+		var keyLen int64
+		if err := binary.Read(r, binary.LittleEndian, &keyLen); err != nil {
+			return err
+		}
+		keyBuf := make([]byte, keyLen)
+		if _, err := io.ReadFull(r, keyBuf); err != nil {
+			return err
+		}
+		key := string(keyBuf)
+
+		var valLen int64
+		if err := binary.Read(r, binary.LittleEndian, &valLen); err != nil {
+			return err
+		}
+		valBuf := make([]byte, valLen)
+		if _, err := io.ReadFull(r, valBuf); err != nil {
+			return err
+		}
+		val := string(valBuf)
+
+		ht.Put(key, val)
+	}
+	return nil
 }

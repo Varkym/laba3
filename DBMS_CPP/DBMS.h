@@ -19,6 +19,8 @@ public:
     void clear();
     void loadStructure(const std::string& type, const std::string& name, const std::string& data);
     std::string serializeAll() const;
+    void saveBinary(std::ostream& out) const;
+    void loadBinary(std::istream& in);
 private:
     std::map<std::string, Array<std::string>> arrays;
     std::map<std::string, SinglyLinkedList<std::string>> singly_lists;

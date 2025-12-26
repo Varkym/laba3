@@ -1,6 +1,8 @@
 package datastructures
 
 import (
+	"encoding/binary"
+	"io"
 	"strings"
 )
 
@@ -140,4 +142,73 @@ func (t *FullBinaryTree) Deserialize(str string) {
 			parentStack[depth] = newNode
 		}
 	}
+}
+
+func (t *FullBinaryTree) SerializeBinary(w io.Writer) error {
+	count := int64(0)
+	if t.Root != nil {
+		queue := []*BTNode{t.Root}
+		for len(queue) > 0 {
+			curr := queue[0]
+			queue = queue[1:]
+			count++
+			if curr.Left != nil {
+				queue = append(queue, curr.Left)
+			}
+			if curr.Right != nil {
+				queue = append(queue, curr.Right)
+			}
+		}
+	}
+
+	if err := binary.Write(w, binary.LittleEndian, count); err != nil {
+		return err
+	}
+
+	if t.Root == nil {
+		return nil
+	}
+
+	queue := []*BTNode{t.Root}
+	for len(queue) > 0 {
+		curr := queue[0]
+		queue = queue[1:]
+
+		strLen := int64(len(curr.Data))
+		if err := binary.Write(w, binary.LittleEndian, strLen); err != nil {
+			return err
+		}
+		if _, err := w.Write([]byte(curr.Data)); err != nil {
+			return err
+		}
+
+		if curr.Left != nil {
+			queue = append(queue, curr.Left)
+		}
+		if curr.Right != nil {
+			queue = append(queue, curr.Right)
+		}
+	}
+	return nil
+}
+
+func (t *FullBinaryTree) DeserializeBinary(r io.Reader) error {
+	t.Root = nil
+	var count int64
+	if err := binary.Read(r, binary.LittleEndian, &count); err != nil {
+		return err
+	}
+
+	for i := int64(0); i < count; i++ {
+		var strLen int64
+		if err := binary.Read(r, binary.LittleEndian, &strLen); err != nil {
+			return err
+		}
+		buf := make([]byte, strLen)
+		if _, err := io.ReadFull(r, buf); err != nil {
+			return err
+		}
+		t.Insert(string(buf))
+	}
+	return nil
 }

@@ -22,3 +22,15 @@ void StorageManager::save(const DBMS& dbms) {
     if (!file.is_open()) throw std::runtime_error("Could not open file for writing: " + filepath);
     file << dbms.serializeAll();
 }
+
+void StorageManager::loadBinary(DBMS& dbms) {
+    std::ifstream file(filepath, std::ios::binary);
+    if (!file.is_open()) return;
+    dbms.loadBinary(file);
+}
+
+void StorageManager::saveBinary(const DBMS& dbms) {
+    std::ofstream file(filepath, std::ios::binary | std::ios::trunc);
+    if (!file.is_open()) throw std::runtime_error("Could not open file for writing: " + filepath);
+    dbms.saveBinary(file);
+}

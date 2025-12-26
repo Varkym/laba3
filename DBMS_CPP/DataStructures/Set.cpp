@@ -1,5 +1,7 @@
 #include "Set.h"
 #include <functional> // Для std::hash
+#include <iostream>
+#include <type_traits>
 
 // --- Общая хеш-функция, использующая std::hash ---
 template<typename T>
@@ -271,6 +273,43 @@ void Set<T>::deserialize(const std::string& str) {
     T value;
     while (ss >> value) {
         add(value);
+    }
+}
+
+template<typename T>
+void Set<T>::serializeBinary(std::ostream& out) const {
+    size_t size = numElements;
+    out.write(reinterpret_cast<const char*>(&size), sizeof(size));
+    for (size_t i = 0; i < capacity; ++i) {
+        if (table[i].state == ACTIVE) {
+            if constexpr (std::is_same_v<T, std::string>) {
+                size_t len = table[i].value.size();
+                out.write(reinterpret_cast<const char*>(&len), sizeof(len));
+                out.write(table[i].value.c_str(), len);
+            } else {
+                out.write(reinterpret_cast<const char*>(&table[i].value), sizeof(T));
+            }
+        }
+    }
+}
+
+template<typename T>
+void Set<T>::deserializeBinary(std::istream& in) {
+    clear();
+    size_t size;
+    in.read(reinterpret_cast<char*>(&size), sizeof(size));
+    for (size_t i = 0; i < size; ++i) {
+        T item;
+        if constexpr (std::is_same_v<T, std::string>) {
+            size_t len;
+            in.read(reinterpret_cast<char*>(&len), sizeof(len));
+            std::string str(len, '\0');
+            in.read(&str[0], len);
+            item = str;
+        } else {
+            in.read(reinterpret_cast<char*>(&item), sizeof(T));
+        }
+        add(item);
     }
 }
 

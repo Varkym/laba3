@@ -1,6 +1,8 @@
 #include "SinglyLinkedList.h"
 #include <sstream>
 #include <stdexcept>
+#include <iostream>
+#include <type_traits>
 template<typename T> struct SinglyLinkedList<T>::Node {
     T data;
     std::unique_ptr<Node> next;
@@ -164,6 +166,44 @@ void SinglyLinkedList<T>::remove_before(const T& target_value) {
             return;
         }
         prev_prev = prev_prev->next.get();
+    }
+}
+
+template<typename T>
+void SinglyLinkedList<T>::serializeBinary(std::ostream& out) const {
+    size_t size = count;
+    out.write(reinterpret_cast<const char*>(&size), sizeof(size));
+    for (Node* curr = head.get(); curr; curr = curr->next.get()) {
+        if constexpr (std::is_same_v<T, std::string>) {
+            size_t len = curr->data.size();
+            out.write(reinterpret_cast<const char*>(&len), sizeof(len));
+            out.write(curr->data.c_str(), len);
+        } else {
+            out.write(reinterpret_cast<const char*>(&curr->data), sizeof(T));
+        }
+    }
+}
+
+template<typename T>
+void SinglyLinkedList<T>::deserializeBinary(std::istream& in) {
+    head.reset();
+    tail = nullptr;
+    count = 0;
+
+    size_t size;
+    in.read(reinterpret_cast<char*>(&size), sizeof(size));
+    for (size_t i = 0; i < size; ++i) {
+        T item;
+        if constexpr (std::is_same_v<T, std::string>) {
+            size_t len;
+            in.read(reinterpret_cast<char*>(&len), sizeof(len));
+            std::string str(len, '\0');
+            in.read(&str[0], len);
+            item = str;
+        } else {
+            in.read(reinterpret_cast<char*>(&item), sizeof(T));
+        }
+        push_back(item);
     }
 }
 

@@ -1,5 +1,6 @@
 #include "LFUCache.h"
 #include <sstream>
+#include <iostream>
 
 LFUCache::LFUCache(int cap) : capacity(cap), size(0), minFreq(0) {}
 
@@ -116,6 +117,60 @@ void LFUCache::deserialize(const std::string& str) {
     std::string key, val;
     int freq;
     while (ss >> key >> val >> freq) {
+        internal_set(key, val, freq);
+    }
+}
+
+void LFUCache::serializeBinary(std::ostream& out) const {
+    out.write(reinterpret_cast<const char*>(&capacity), sizeof(capacity));
+    
+    size_t count = keyToValFreq.size();
+    out.write(reinterpret_cast<const char*>(&count), sizeof(count));
+
+    for (const auto& pair : keyToValFreq) {
+        const std::string& key = pair.first;
+        const std::string& val = pair.second.first;
+        int freq = pair.second.second;
+
+        size_t keyLen = key.size();
+        out.write(reinterpret_cast<const char*>(&keyLen), sizeof(keyLen));
+        out.write(key.c_str(), keyLen);
+
+        size_t valLen = val.size();
+        out.write(reinterpret_cast<const char*>(&valLen), sizeof(valLen));
+        out.write(val.c_str(), valLen);
+
+        out.write(reinterpret_cast<const char*>(&freq), sizeof(freq));
+    }
+}
+
+void LFUCache::deserializeBinary(std::istream& in) {
+    keyToValFreq.clear();
+    freqToKeys.clear();
+    keyToIterator.clear();
+    size = 0;
+    minFreq = 0;
+    capacity = 0;
+
+    in.read(reinterpret_cast<char*>(&capacity), sizeof(capacity));
+    
+    size_t count;
+    in.read(reinterpret_cast<char*>(&count), sizeof(count));
+
+    for (size_t i = 0; i < count; ++i) {
+        size_t keyLen;
+        in.read(reinterpret_cast<char*>(&keyLen), sizeof(keyLen));
+        std::string key(keyLen, '\0');
+        in.read(&key[0], keyLen);
+
+        size_t valLen;
+        in.read(reinterpret_cast<char*>(&valLen), sizeof(valLen));
+        std::string val(valLen, '\0');
+        in.read(&val[0], valLen);
+
+        int freq;
+        in.read(reinterpret_cast<char*>(&freq), sizeof(freq));
+
         internal_set(key, val, freq);
     }
 }

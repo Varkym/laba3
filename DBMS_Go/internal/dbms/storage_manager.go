@@ -54,3 +54,24 @@ func (sm *StorageManager) Save(db *DBMS) error {
 	_, err = file.WriteString(content)
 	return err
 }
+
+func (sm *StorageManager) LoadBinary(db *DBMS) error {
+	file, err := os.Open(sm.filepath)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return err
+	}
+	defer file.Close()
+	return db.LoadBinary(file)
+}
+
+func (sm *StorageManager) SaveBinary(db *DBMS) error {
+	file, err := os.Create(sm.filepath)
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+	return db.SaveBinary(file)
+}

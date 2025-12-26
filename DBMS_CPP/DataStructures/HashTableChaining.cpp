@@ -1,6 +1,7 @@
 #include "HashTableChaining.h"
 #include <stdexcept>
 #include <sstream>
+#include <iostream>
 
 size_t HashTableChaining::manualHash(const std::string& key) const {
     size_t hash = 5381;
@@ -71,5 +72,46 @@ void HashTableChaining::deserialize(const std::string& str) {
         std::string key = pair_str.substr(0, colon_pos);
         std::string value = pair_str.substr(colon_pos + 1);
         put(key, value);
+    }
+}
+
+void HashTableChaining::serializeBinary(std::ostream& out) const {
+    size_t totalElements = 0;
+    for (const auto& chain : table) {
+        totalElements += chain.size();
+    }
+    out.write(reinterpret_cast<const char*>(&totalElements), sizeof(totalElements));
+
+    for (const auto& chain : table) {
+        for (const auto& pair : chain) {
+            size_t keyLen = pair.first.size();
+            out.write(reinterpret_cast<const char*>(&keyLen), sizeof(keyLen));
+            out.write(pair.first.c_str(), keyLen);
+
+            size_t valLen = pair.second.size();
+            out.write(reinterpret_cast<const char*>(&valLen), sizeof(valLen));
+            out.write(pair.second.c_str(), valLen);
+        }
+    }
+}
+
+void HashTableChaining::deserializeBinary(std::istream& in) {
+    for(auto& chain : table) chain.clear();
+    
+    size_t totalElements;
+    in.read(reinterpret_cast<char*>(&totalElements), sizeof(totalElements));
+
+    for (size_t i = 0; i < totalElements; ++i) {
+        size_t keyLen;
+        in.read(reinterpret_cast<char*>(&keyLen), sizeof(keyLen));
+        std::string key(keyLen, '\0');
+        in.read(&key[0], keyLen);
+
+        size_t valLen;
+        in.read(reinterpret_cast<char*>(&valLen), sizeof(valLen));
+        std::string val(valLen, '\0');
+        in.read(&val[0], valLen);
+
+        put(key, val);
     }
 }

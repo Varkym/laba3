@@ -2,7 +2,9 @@ package dbms
 
 import (
 	"dbms_lab_project/internal/datastructures"
+	"encoding/binary"
 	"fmt"
+	"io"
 	"strconv"
 	"strings"
 )
@@ -724,4 +726,358 @@ func (db *DBMS) Execute(command []string) string {
 	}
 
 	return "Error: Unknown command."
+}
+
+func (db *DBMS) SaveBinary(w io.Writer) error {
+	// Arrays
+	if err := binary.Write(w, binary.LittleEndian, int64(len(db.arrays))); err != nil {
+		return err
+	}
+	for name, arr := range db.arrays {
+		nameLen := int64(len(name))
+		if err := binary.Write(w, binary.LittleEndian, nameLen); err != nil {
+			return err
+		}
+		if _, err := w.Write([]byte(name)); err != nil {
+			return err
+		}
+		if err := arr.SerializeBinary(w); err != nil {
+			return err
+		}
+	}
+
+	// SinglyLists
+	if err := binary.Write(w, binary.LittleEndian, int64(len(db.singlyLists))); err != nil {
+		return err
+	}
+	for name, l := range db.singlyLists {
+		nameLen := int64(len(name))
+		if err := binary.Write(w, binary.LittleEndian, nameLen); err != nil {
+			return err
+		}
+		if _, err := w.Write([]byte(name)); err != nil {
+			return err
+		}
+		if err := l.SerializeBinary(w); err != nil {
+			return err
+		}
+	}
+
+	// DoublyLists
+	if err := binary.Write(w, binary.LittleEndian, int64(len(db.doublyLists))); err != nil {
+		return err
+	}
+	for name, l := range db.doublyLists {
+		nameLen := int64(len(name))
+		if err := binary.Write(w, binary.LittleEndian, nameLen); err != nil {
+			return err
+		}
+		if _, err := w.Write([]byte(name)); err != nil {
+			return err
+		}
+		if err := l.SerializeBinary(w); err != nil {
+			return err
+		}
+	}
+
+	// Stacks
+	if err := binary.Write(w, binary.LittleEndian, int64(len(db.stacks))); err != nil {
+		return err
+	}
+	for name, s := range db.stacks {
+		nameLen := int64(len(name))
+		if err := binary.Write(w, binary.LittleEndian, nameLen); err != nil {
+			return err
+		}
+		if _, err := w.Write([]byte(name)); err != nil {
+			return err
+		}
+		if err := s.SerializeBinary(w); err != nil {
+			return err
+		}
+	}
+
+	// Queues
+	if err := binary.Write(w, binary.LittleEndian, int64(len(db.queues))); err != nil {
+		return err
+	}
+	for name, q := range db.queues {
+		nameLen := int64(len(name))
+		if err := binary.Write(w, binary.LittleEndian, nameLen); err != nil {
+			return err
+		}
+		if _, err := w.Write([]byte(name)); err != nil {
+			return err
+		}
+		if err := q.SerializeBinary(w); err != nil {
+			return err
+		}
+	}
+
+	// Trees
+	if err := binary.Write(w, binary.LittleEndian, int64(len(db.trees))); err != nil {
+		return err
+	}
+	for name, t := range db.trees {
+		nameLen := int64(len(name))
+		if err := binary.Write(w, binary.LittleEndian, nameLen); err != nil {
+			return err
+		}
+		if _, err := w.Write([]byte(name)); err != nil {
+			return err
+		}
+		if err := t.SerializeBinary(w); err != nil {
+			return err
+		}
+	}
+
+	// Sets
+	if err := binary.Write(w, binary.LittleEndian, int64(len(db.sets))); err != nil {
+		return err
+	}
+	for name, s := range db.sets {
+		nameLen := int64(len(name))
+		if err := binary.Write(w, binary.LittleEndian, nameLen); err != nil {
+			return err
+		}
+		if _, err := w.Write([]byte(name)); err != nil {
+			return err
+		}
+		if err := s.SerializeBinary(w); err != nil {
+			return err
+		}
+	}
+
+	// LFUCaches
+	if err := binary.Write(w, binary.LittleEndian, int64(len(db.lfuCaches))); err != nil {
+		return err
+	}
+	for name, c := range db.lfuCaches {
+		nameLen := int64(len(name))
+		if err := binary.Write(w, binary.LittleEndian, nameLen); err != nil {
+			return err
+		}
+		if _, err := w.Write([]byte(name)); err != nil {
+			return err
+		}
+		if err := c.SerializeBinary(w); err != nil {
+			return err
+		}
+	}
+
+	// HTChaining
+	if err := binary.Write(w, binary.LittleEndian, int64(len(db.htChaining))); err != nil {
+		return err
+	}
+	for name, ht := range db.htChaining {
+		nameLen := int64(len(name))
+		if err := binary.Write(w, binary.LittleEndian, nameLen); err != nil {
+			return err
+		}
+		if _, err := w.Write([]byte(name)); err != nil {
+			return err
+		}
+		if err := ht.SerializeBinary(w); err != nil {
+			return err
+		}
+	}
+
+	// HTOpenAddr
+	if err := binary.Write(w, binary.LittleEndian, int64(len(db.htOpenAddr))); err != nil {
+		return err
+	}
+	for name, ht := range db.htOpenAddr {
+		nameLen := int64(len(name))
+		if err := binary.Write(w, binary.LittleEndian, nameLen); err != nil {
+			return err
+		}
+		if _, err := w.Write([]byte(name)); err != nil {
+			return err
+		}
+		if err := ht.SerializeBinary(w); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+func (db *DBMS) LoadBinary(r io.Reader) error {
+	db.Clear()
+
+	// Helper to read name
+	readName := func() (string, error) {
+		var nameLen int64
+		if err := binary.Read(r, binary.LittleEndian, &nameLen); err != nil {
+			return "", err
+		}
+		nameBuf := make([]byte, nameLen)
+		if _, err := io.ReadFull(r, nameBuf); err != nil {
+			return "", err
+		}
+		return string(nameBuf), nil
+	}
+
+	// Arrays
+	var count int64
+	if err := binary.Read(r, binary.LittleEndian, &count); err != nil {
+		return err
+	}
+	for i := int64(0); i < count; i++ {
+		name, err := readName()
+		if err != nil {
+			return err
+		}
+		arr := datastructures.NewArray()
+		if err := arr.DeserializeBinary(r); err != nil {
+			return err
+		}
+		db.arrays[name] = arr
+	}
+
+	// SinglyLists
+	if err := binary.Read(r, binary.LittleEndian, &count); err != nil {
+		return err
+	}
+	for i := int64(0); i < count; i++ {
+		name, err := readName()
+		if err != nil {
+			return err
+		}
+		l := datastructures.NewSinglyLinkedList()
+		if err := l.DeserializeBinary(r); err != nil {
+			return err
+		}
+		db.singlyLists[name] = l
+	}
+
+	// DoublyLists
+	if err := binary.Read(r, binary.LittleEndian, &count); err != nil {
+		return err
+	}
+	for i := int64(0); i < count; i++ {
+		name, err := readName()
+		if err != nil {
+			return err
+		}
+		l := datastructures.NewDoublyLinkedList()
+		if err := l.DeserializeBinary(r); err != nil {
+			return err
+		}
+		db.doublyLists[name] = l
+	}
+
+	// Stacks
+	if err := binary.Read(r, binary.LittleEndian, &count); err != nil {
+		return err
+	}
+	for i := int64(0); i < count; i++ {
+		name, err := readName()
+		if err != nil {
+			return err
+		}
+		s := datastructures.NewStack()
+		if err := s.DeserializeBinary(r); err != nil {
+			return err
+		}
+		db.stacks[name] = s
+	}
+
+	// Queues
+	if err := binary.Read(r, binary.LittleEndian, &count); err != nil {
+		return err
+	}
+	for i := int64(0); i < count; i++ {
+		name, err := readName()
+		if err != nil {
+			return err
+		}
+		q := datastructures.NewQueue()
+		if err := q.DeserializeBinary(r); err != nil {
+			return err
+		}
+		db.queues[name] = q
+	}
+
+	// Trees
+	if err := binary.Read(r, binary.LittleEndian, &count); err != nil {
+		return err
+	}
+	for i := int64(0); i < count; i++ {
+		name, err := readName()
+		if err != nil {
+			return err
+		}
+		t := datastructures.NewFullBinaryTree()
+		if err := t.DeserializeBinary(r); err != nil {
+			return err
+		}
+		db.trees[name] = t
+	}
+
+	// Sets
+	if err := binary.Read(r, binary.LittleEndian, &count); err != nil {
+		return err
+	}
+	for i := int64(0); i < count; i++ {
+		name, err := readName()
+		if err != nil {
+			return err
+		}
+		s := datastructures.NewSet(16)
+		if err := s.DeserializeBinary(r); err != nil {
+			return err
+		}
+		db.sets[name] = s
+	}
+
+	// LFUCaches
+	if err := binary.Read(r, binary.LittleEndian, &count); err != nil {
+		return err
+	}
+	for i := int64(0); i < count; i++ {
+		name, err := readName()
+		if err != nil {
+			return err
+		}
+		c := datastructures.NewLFUCache(0)
+		if err := c.DeserializeBinary(r); err != nil {
+			return err
+		}
+		db.lfuCaches[name] = c
+	}
+
+	// HTChaining
+	if err := binary.Read(r, binary.LittleEndian, &count); err != nil {
+		return err
+	}
+	for i := int64(0); i < count; i++ {
+		name, err := readName()
+		if err != nil {
+			return err
+		}
+		ht := datastructures.NewHashTableChaining(16)
+		if err := ht.DeserializeBinary(r); err != nil {
+			return err
+		}
+		db.htChaining[name] = ht
+	}
+
+	// HTOpenAddr
+	if err := binary.Read(r, binary.LittleEndian, &count); err != nil {
+		return err
+	}
+	for i := int64(0); i < count; i++ {
+		name, err := readName()
+		if err != nil {
+			return err
+		}
+		ht := datastructures.NewHashTableOpenAddr(16)
+		if err := ht.DeserializeBinary(r); err != nil {
+			return err
+		}
+		db.htOpenAddr[name] = ht
+	}
+
+	return nil
 }

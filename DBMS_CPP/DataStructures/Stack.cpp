@@ -3,6 +3,8 @@
 #include <stdexcept>
 #include <vector>
 #include <algorithm> // для std::reverse
+#include <iostream>
+#include <type_traits>
 
 // Определение внутренней структуры Node
 template<typename T>
@@ -107,6 +109,48 @@ void Stack<T>::deserialize(const std::string& str) {
     // to match the original stack structure
     while (!temp_stack.empty()) {
         this->push(temp_stack.pop());
+    }
+}
+
+template<typename T>
+void Stack<T>::serializeBinary(std::ostream& out) const {
+    size_t size = count;
+    out.write(reinterpret_cast<const char*>(&size), sizeof(size));
+    for (Node* curr = head.get(); curr; curr = curr->next.get()) {
+        if constexpr (std::is_same_v<T, std::string>) {
+            size_t len = curr->data.size();
+            out.write(reinterpret_cast<const char*>(&len), sizeof(len));
+            out.write(curr->data.c_str(), len);
+        } else {
+            out.write(reinterpret_cast<const char*>(&curr->data), sizeof(T));
+        }
+    }
+}
+
+template<typename T>
+void Stack<T>::deserializeBinary(std::istream& in) {
+    while(head) head = std::move(head->next);
+    count = 0;
+
+    size_t size;
+    in.read(reinterpret_cast<char*>(&size), sizeof(size));
+    std::vector<T> items;
+    items.reserve(size);
+    for (size_t i = 0; i < size; ++i) {
+        T item;
+        if constexpr (std::is_same_v<T, std::string>) {
+            size_t len;
+            in.read(reinterpret_cast<char*>(&len), sizeof(len));
+            std::string str(len, '\0');
+            in.read(&str[0], len);
+            item = str;
+        } else {
+            in.read(reinterpret_cast<char*>(&item), sizeof(T));
+        }
+        items.push_back(item);
+    }
+    for (auto it = items.rbegin(); it != items.rend(); ++it) {
+        push(*it);
     }
 }
 

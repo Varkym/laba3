@@ -2,6 +2,8 @@
 #include <sstream>
 #include <stdexcept>
 #include <algorithm>
+#include <iostream>
+#include <type_traits>
 
 // --- Конструктор и деструктор ---
 template<typename T>
@@ -151,6 +153,41 @@ void Array<T>::deserialize(const std::string& str) {
     std::stringstream ss(str);
     T item;
     while (ss >> item) {
+        push_back(item);
+    }
+}
+
+template<typename T>
+void Array<T>::serializeBinary(std::ostream& out) const {
+    size_t size = current_size;
+    out.write(reinterpret_cast<const char*>(&size), sizeof(size));
+    for (size_t i = 0; i < current_size; ++i) {
+        if constexpr (std::is_same_v<T, std::string>) {
+            size_t len = data[i].size();
+            out.write(reinterpret_cast<const char*>(&len), sizeof(len));
+            out.write(data[i].c_str(), len);
+        } else {
+            out.write(reinterpret_cast<const char*>(&data[i]), sizeof(T));
+        }
+    }
+}
+
+template<typename T>
+void Array<T>::deserializeBinary(std::istream& in) {
+    clear();
+    size_t size;
+    in.read(reinterpret_cast<char*>(&size), sizeof(size));
+    for (size_t i = 0; i < size; ++i) {
+        T item;
+        if constexpr (std::is_same_v<T, std::string>) {
+            size_t len;
+            in.read(reinterpret_cast<char*>(&len), sizeof(len));
+            std::string str(len, '\0');
+            in.read(&str[0], len);
+            item = str;
+        } else {
+            in.read(reinterpret_cast<char*>(&item), sizeof(T));
+        }
         push_back(item);
     }
 }

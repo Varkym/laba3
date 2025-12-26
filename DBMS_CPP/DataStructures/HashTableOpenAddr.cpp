@@ -1,6 +1,7 @@
 #include "HashTableOpenAddr.h"
 #include <stdexcept>
 #include <sstream>
+#include <iostream>
 
 // --- Хеш-функция (DJB2) ---
 size_t HashTableOpenAddr::manualHash(const std::string& key) const {
@@ -153,5 +154,40 @@ void HashTableOpenAddr::deserialize(const std::string& str) {
         std::string key = pair_str.substr(0, colon_pos);
         std::string value = pair_str.substr(colon_pos + 1);
         put(key, value);
+    }
+}
+
+void HashTableOpenAddr::serializeBinary(std::ostream& out) const {
+    size_t size = numElements;
+    out.write(reinterpret_cast<const char*>(&size), sizeof(size));
+    for (size_t i = 0; i < capacity; ++i) {
+        if (table[i].state == ACTIVE) {
+            size_t keyLen = table[i].key.size();
+            out.write(reinterpret_cast<const char*>(&keyLen), sizeof(keyLen));
+            out.write(table[i].key.c_str(), keyLen);
+
+            size_t valLen = table[i].value.size();
+            out.write(reinterpret_cast<const char*>(&valLen), sizeof(valLen));
+            out.write(table[i].value.c_str(), valLen);
+        }
+    }
+}
+
+void HashTableOpenAddr::deserializeBinary(std::istream& in) {
+    clear();
+    size_t size;
+    in.read(reinterpret_cast<char*>(&size), sizeof(size));
+    for (size_t i = 0; i < size; ++i) {
+        size_t keyLen;
+        in.read(reinterpret_cast<char*>(&keyLen), sizeof(keyLen));
+        std::string key(keyLen, '\0');
+        in.read(&key[0], keyLen);
+
+        size_t valLen;
+        in.read(reinterpret_cast<char*>(&valLen), sizeof(valLen));
+        std::string val(valLen, '\0');
+        in.read(&val[0], valLen);
+
+        put(key, val);
     }
 }

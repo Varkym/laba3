@@ -50,4 +50,7 @@ public:
     // Сериализация
     std::string serialize() const;
     void deserialize(const std::string& str);
+
+    void serializeBinary(std::ostream& out) const;
+    void deserializeBinary(std::istream& in);
 };

@@ -7,6 +7,8 @@ public:
     StorageManager(const std::string& filepath);
     void load(DBMS& dbms);
     void save(const DBMS& dbms);
+    void loadBinary(DBMS& dbms);
+    void saveBinary(const DBMS& dbms);
 private:
     std::string filepath;
 };

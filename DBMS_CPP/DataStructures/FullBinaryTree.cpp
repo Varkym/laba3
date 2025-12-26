@@ -2,6 +2,8 @@
 #include <queue>
 #include <vector>
 #include <stack>
+#include <iostream>
+#include <type_traits>
 
 template<typename T> struct FullBinaryTree<T>::Node {
     T data;
@@ -107,6 +109,63 @@ void FullBinaryTree<T>::deserialize(const std::string& str) {
             parent_stack.resize(depth + 1);
         }
         parent_stack[depth] = (parent->right) ? parent->right.get() : parent->left.get();
+    }
+}
+
+template<typename T>
+void FullBinaryTree<T>::serializeBinary(std::ostream& out) const {
+    size_t count = 0;
+    if (root) {
+        std::queue<Node*> q;
+        q.push(root.get());
+        while(!q.empty()){
+            Node* curr = q.front(); q.pop();
+            count++;
+            if(curr->left) q.push(curr->left.get());
+            if(curr->right) q.push(curr->right.get());
+        }
+    }
+    
+    out.write(reinterpret_cast<const char*>(&count), sizeof(count));
+    
+    if (!root) return;
+
+    std::queue<Node*> q;
+    q.push(root.get());
+    while(!q.empty()){
+        Node* curr = q.front(); q.pop();
+        
+        if constexpr (std::is_same_v<T, std::string>) {
+            size_t len = curr->data.size();
+            out.write(reinterpret_cast<const char*>(&len), sizeof(len));
+            out.write(curr->data.c_str(), len);
+        } else {
+            out.write(reinterpret_cast<const char*>(&curr->data), sizeof(T));
+        }
+
+        if(curr->left) q.push(curr->left.get());
+        if(curr->right) q.push(curr->right.get());
+    }
+}
+
+template<typename T>
+void FullBinaryTree<T>::deserializeBinary(std::istream& in) {
+    root.reset();
+    size_t count;
+    in.read(reinterpret_cast<char*>(&count), sizeof(count));
+    
+    for(size_t i=0; i<count; ++i){
+        T item;
+        if constexpr (std::is_same_v<T, std::string>) {
+            size_t len;
+            in.read(reinterpret_cast<char*>(&len), sizeof(len));
+            std::string str(len, '\0');
+            in.read(&str[0], len);
+            item = str;
+        } else {
+            in.read(reinterpret_cast<char*>(&item), sizeof(T));
+        }
+        insert(item);
     }
 }
 

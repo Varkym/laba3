@@ -2,7 +2,9 @@ package datastructures
 
 import (
 	"container/list"
+	"encoding/binary"
 	"fmt"
+	"io"
 	"strconv"
 	"strings"
 )
@@ -174,4 +176,89 @@ func (c *LFUCache) internalSet(key, value string, freq int) {
 	if c.minFreq == 0 || freq < c.minFreq {
 		c.minFreq = freq
 	}
+}
+
+func (c *LFUCache) SerializeBinary(w io.Writer) error {
+	cap := int64(c.capacity)
+	if err := binary.Write(w, binary.LittleEndian, cap); err != nil {
+		return err
+	}
+
+	count := int64(len(c.keyToValFreq))
+	if err := binary.Write(w, binary.LittleEndian, count); err != nil {
+		return err
+	}
+
+	for key, vf := range c.keyToValFreq {
+		keyLen := int64(len(key))
+		if err := binary.Write(w, binary.LittleEndian, keyLen); err != nil {
+			return err
+		}
+		if _, err := w.Write([]byte(key)); err != nil {
+			return err
+		}
+
+		valLen := int64(len(vf.Value))
+		if err := binary.Write(w, binary.LittleEndian, valLen); err != nil {
+			return err
+		}
+		if _, err := w.Write([]byte(vf.Value)); err != nil {
+			return err
+		}
+
+		freq := int64(vf.Freq)
+		if err := binary.Write(w, binary.LittleEndian, freq); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (c *LFUCache) DeserializeBinary(r io.Reader) error {
+	c.size = 0
+	c.minFreq = 0
+	c.keyToValFreq = make(map[string]ValFreq)
+	c.freqToKeys = make(map[int]*list.List)
+	c.keyToIterator = make(map[string]*list.Element)
+
+	var cap int64
+	if err := binary.Read(r, binary.LittleEndian, &cap); err != nil {
+		return err
+	}
+	c.capacity = int(cap)
+
+	var count int64
+	if err := binary.Read(r, binary.LittleEndian, &count); err != nil {
+		return err
+	}
+
+	for i := int64(0); i < count; i++ {
+		var keyLen int64
+		if err := binary.Read(r, binary.LittleEndian, &keyLen); err != nil {
+			return err
+		}
+		keyBuf := make([]byte, keyLen)
+		if _, err := io.ReadFull(r, keyBuf); err != nil {
+			return err
+		}
+		key := string(keyBuf)
+
+		var valLen int64
+		if err := binary.Read(r, binary.LittleEndian, &valLen); err != nil {
+			return err
+		}
+		valBuf := make([]byte, valLen)
+		if _, err := io.ReadFull(r, valBuf); err != nil {
+			return err
+		}
+		val := string(valBuf)
+
+		var freq int64
+		if err := binary.Read(r, binary.LittleEndian, &freq); err != nil {
+			return err
+		}
+
+		c.internalSet(key, val, int(freq))
+	}
+	return nil
 }

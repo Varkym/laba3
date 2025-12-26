@@ -1,7 +1,9 @@
 package datastructures
 
 import (
+	"encoding/binary"
 	"errors"
+	"io"
 	"strings"
 )
 
@@ -207,4 +209,47 @@ func (l *SinglyLinkedList) Deserialize(str string) {
 	for _, p := range parts {
 		l.PushBack(p)
 	}
+}
+
+func (l *SinglyLinkedList) SerializeBinary(w io.Writer) error {
+	size := int64(l.Count)
+	if err := binary.Write(w, binary.LittleEndian, size); err != nil {
+		return err
+	}
+	current := l.Head
+	for current != nil {
+		strLen := int64(len(current.Value))
+		if err := binary.Write(w, binary.LittleEndian, strLen); err != nil {
+			return err
+		}
+		if _, err := w.Write([]byte(current.Value)); err != nil {
+			return err
+		}
+		current = current.Next
+	}
+	return nil
+}
+
+func (l *SinglyLinkedList) DeserializeBinary(r io.Reader) error {
+	l.Head = nil
+	l.Tail = nil
+	l.Count = 0
+
+	var size int64
+	if err := binary.Read(r, binary.LittleEndian, &size); err != nil {
+		return err
+	}
+
+	for i := int64(0); i < size; i++ {
+		var strLen int64
+		if err := binary.Read(r, binary.LittleEndian, &strLen); err != nil {
+			return err
+		}
+		buf := make([]byte, strLen)
+		if _, err := io.ReadFull(r, buf); err != nil {
+			return err
+		}
+		l.PushBack(string(buf))
+	}
+	return nil
 }

@@ -413,3 +413,58 @@ std::string DBMS::serializeAll() const {
 }
 
 std::string DBMS::printAll() const { return serializeAll(); }
+
+void DBMS::saveBinary(std::ostream& out) const {
+    auto saveMap = [&](auto& map) {
+        size_t count = map.size();
+        out.write(reinterpret_cast<const char*>(&count), sizeof(count));
+        for (const auto& pair : map) {
+            size_t nameLen = pair.first.size();
+            out.write(reinterpret_cast<const char*>(&nameLen), sizeof(nameLen));
+            out.write(pair.first.c_str(), nameLen);
+            pair.second.serializeBinary(out);
+        }
+    };
+
+    saveMap(arrays);
+    saveMap(singly_lists);
+    saveMap(doubly_lists);
+    saveMap(stacks);
+    saveMap(queues);
+    saveMap(trees);
+    saveMap(sets);
+    saveMap(lfu_caches);
+    saveMap(ht_chaining);
+    saveMap(ht_open_addr);
+}
+
+void DBMS::loadBinary(std::istream& in) {
+    clear();
+
+    auto loadMap = [&](auto& map) {
+        using ValueType = typename std::remove_reference<decltype(map)>::type::mapped_type;
+        size_t count;
+        in.read(reinterpret_cast<char*>(&count), sizeof(count));
+        for (size_t i = 0; i < count; ++i) {
+            size_t nameLen;
+            in.read(reinterpret_cast<char*>(&nameLen), sizeof(nameLen));
+            std::string name(nameLen, '\0');
+            in.read(&name[0], nameLen);
+            
+            ValueType structure;
+            structure.deserializeBinary(in);
+            map[name] = std::move(structure);
+        }
+    };
+
+    loadMap(arrays);
+    loadMap(singly_lists);
+    loadMap(doubly_lists);
+    loadMap(stacks);
+    loadMap(queues);
+    loadMap(trees);
+    loadMap(sets);
+    loadMap(lfu_caches);
+    loadMap(ht_chaining);
+    loadMap(ht_open_addr);
+}

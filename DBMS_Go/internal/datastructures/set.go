@@ -1,6 +1,8 @@
 package datastructures
 
 import (
+	"encoding/binary"
+	"io"
 	"strings"
 )
 
@@ -166,4 +168,43 @@ func (s *Set) Deserialize(str string) {
 	for _, p := range parts {
 		s.Add(p)
 	}
+}
+
+func (s *Set) SerializeBinary(w io.Writer) error {
+	size := int64(s.numElements)
+	if err := binary.Write(w, binary.LittleEndian, size); err != nil {
+		return err
+	}
+	for _, entry := range s.table {
+		if entry.State == ACTIVE {
+			strLen := int64(len(entry.Value))
+			if err := binary.Write(w, binary.LittleEndian, strLen); err != nil {
+				return err
+			}
+			if _, err := w.Write([]byte(entry.Value)); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func (s *Set) DeserializeBinary(r io.Reader) error {
+	s.Clear()
+	var size int64
+	if err := binary.Read(r, binary.LittleEndian, &size); err != nil {
+		return err
+	}
+	for i := int64(0); i < size; i++ {
+		var strLen int64
+		if err := binary.Read(r, binary.LittleEndian, &strLen); err != nil {
+			return err
+		}
+		buf := make([]byte, strLen)
+		if _, err := io.ReadFull(r, buf); err != nil {
+			return err
+		}
+		s.Add(string(buf))
+	}
+	return nil
 }
